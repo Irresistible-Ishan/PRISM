@@ -8,7 +8,8 @@ PRISM is a group travel decision room. It combines curated city data, explainabl
 
 ## Project docs
 
-- [Project plan](plan.md) — team split, phases, playbooks, architecture, tech stack
+- [Simple plan — start here](plan-simple.md) — beginner-friendly tasks, learning list, work-picking advice
+- [Full project plan](plan.md) — team split, phases, playbooks, architecture, tech stack
 - [Editable architecture map](architecture.html) — open in a browser, drag nodes, add links, saves locally
 - [Build cycle template](docs/MIC_AIML_Build_Cycle_Project_Template.pdf)
 
@@ -24,6 +25,10 @@ Two equal pods:
 | Together Pod | Daksh | M4 + Daksh | M5 + Daksh | M6 + Daksh |
 
 M7 (Data & Platform) is shared 50/50 between both pods.
+
+## Stack
+
+Next.js + TypeScript · FastAPI · Postgres + Redis · Python ML · FastMCP
 
 ## Status
 

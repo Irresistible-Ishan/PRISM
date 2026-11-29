@@ -309,7 +309,7 @@
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "prism-architecture-map-v1";
+  const STORAGE_KEY = "prism-architecture-map-v2";
   const NS = "http://www.w3.org/2000/svg";
   const CANVAS_W = 2100;
   const CANVAS_H = 1500;
@@ -362,9 +362,9 @@
       { id: "optimizer", label: "Optimizer (OR-Tools)", type: "ai", x: 1060, y: 210 },
       { id: "rag", label: "RAG + Citations", type: "ai", x: 1060, y: 330 },
       { id: "llm", label: "LLM API", type: "external", x: 1060, y: 450 },
-      { id: "pg", label: "Postgres + PostGIS + pgvector", type: "data", x: 1420, y: 110 },
+      { id: "pg", label: "Postgres", type: "data", x: 1420, y: 110 },
       { id: "redis", label: "Redis", type: "data", x: 1420, y: 250 },
-      { id: "minio", label: "MinIO", type: "data", x: 1420, y: 390 },
+      { id: "storage", label: "Object Storage (R2 / Supabase)", type: "data", x: 1420, y: 390 },
       { id: "osm", label: "OSM / Overpass", type: "external", x: 1740, y: 70 },
       { id: "osrm", label: "OSRM Routing", type: "external", x: 1740, y: 190 },
       { id: "weather", label: "Open-Meteo", type: "external", x: 1740, y: 310 }
@@ -392,11 +392,11 @@
       { id: "l19", source: "planning", target: "pg", label: "SQL", style: "solid" },
       { id: "l20", source: "collab", target: "pg", label: "SQL", style: "solid" },
       { id: "l21", source: "api", target: "redis", label: "cache", style: "dashed" },
-      { id: "l22", source: "collab", target: "minio", label: "files", style: "solid" },
+      { id: "l22", source: "collab", target: "storage", label: "files", style: "solid" },
       { id: "l23", source: "catalog", target: "osm", label: "", style: "solid" },
       { id: "l24", source: "catalog", target: "osrm", label: "", style: "solid" },
       { id: "l25", source: "catalog", target: "weather", label: "", style: "solid" },
-      { id: "l26", source: "rag", target: "pg", label: "vectors", style: "solid" },
+      { id: "l26", source: "rag", target: "pg", label: "embeddings", style: "solid" },
       { id: "l27", source: "ranker", target: "pg", label: "features", style: "solid" }
     ];
 
@@ -417,7 +417,7 @@
 
   function save() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, nodes: state.nodes, links: state.links }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, nodes: state.nodes, links: state.links }));
       setStatus("Saved");
     } catch (error) {
       setStatus("Save failed");
@@ -429,7 +429,7 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return false;
       const data = JSON.parse(raw);
-      if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.links)) return false;
+      if (!data || data.version !== 2 || !Array.isArray(data.nodes) || !Array.isArray(data.links)) return false;
       state = { nodes: data.nodes, links: data.links, selected: null };
       return true;
     } catch (error) {

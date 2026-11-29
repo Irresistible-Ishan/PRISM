@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PRISM — Editable Architecture Map</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --panel: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #cbd5e1;
+    --navy: #0f172a;
+    --accent: #f59e0b;
+    --danger: #dc2626;
+    --shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 8px 24px rgba(15, 23, 42, 0.06);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    overflow: hidden;
+  }
+  header {
+    height: 64px;
+    background: var(--navy);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    gap: 16px;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.08);
+    position: relative;
+    z-index: 10;
+  }
+  .brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+  .brand h1 { font-size: 18px; margin: 0; letter-spacing: 0.2px; white-space: nowrap; }
+  .brand span { color: #94a3b8; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  button, .filebtn {
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    border-radius: 7px;
+    padding: 7px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+    font-family: inherit;
+  }
+  button:hover, .filebtn:hover { background: rgba(255,255,255,0.16); }
+  button.primary { background: #2563eb; border-color: #2563eb; }
+  button.primary:hover { background: #1d4ed8; }
+  button.danger { background: rgba(220, 38, 38, 0.18); border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
+  button.danger:hover { background: rgba(220, 38, 38, 0.3); }
+  .filebtn { display: inline-flex; align-items: center; }
+  .filebtn input { display: none; }
+  #status { font-size: 11px; color: #94a3b8; min-width: 120px; text-align: right; }
+  main { display: flex; height: calc(100% - 64px); }
+  aside {
+    width: 340px;
+    min-width: 340px;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+    padding: 16px;
+    box-shadow: var(--shadow);
+    z-index: 5;
+  }
+  aside section { border-bottom: 1px solid #e2e8f0; padding-bottom: 14px; margin-bottom: 14px; }
+  aside section:last-child { border-bottom: none; margin-bottom: 0; }
+  aside h2 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    margin: 0 0 8px;
+  }
+  aside input, aside select {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 8px 9px;
+    font-size: 12px;
+    font-family: inherit;
+    color: var(--ink);
+    background: #fff;
+    margin-bottom: 7px;
+  }
+  aside input:focus, aside select:focus { outline: 2px solid #bfdbfe; border-color: #60a5fa; }
+  aside button { width: 100%; border-color: var(--line); background: #f8fafc; color: var(--ink); }
+  aside button:hover { background: #eef2f7; }
+  aside button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+  aside button.primary:hover { background: #1d4ed8; }
+  aside button.danger { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+  aside button.danger:hover { background: #fee2e2; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+  .hint { font-size: 11px; line-height: 1.5; color: var(--muted); }
+  .selected-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 9px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--muted);
+    margin-bottom: 8px;
+    min-height: 38px;
+    word-break: break-word;
+  }
+  .selected-box strong { color: var(--ink); }
+  .list { list-style: none; padding: 0; margin: 0; max-height: 210px; overflow-y: auto; }
+  .list li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 7px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    color: #334155;
+  }
+  .list li:hover { background: #f1f5f9; }
+  .list li.active { background: #eff6ff; color: #1d4ed8; font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+  .list .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list .meta { margin-left: auto; font-size: 10px; color: #94a3b8; white-space: nowrap; }
+  #canvasWrap {
+    flex: 1;
+    overflow: auto;
+    position: relative;
+    background-color: #f8fafc;
+    background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  #canvas { display: block; cursor: default; }
+  .node { cursor: grab; }
+  .node:active { cursor: grabbing; }
+  .node rect {
+    stroke: rgba(15, 23, 42, 0.15);
+    stroke-width: 1.5;
+    rx: 10;
+    ry: 10;
+    filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.12));
+    transition: stroke 0.12s ease, stroke-width 0.12s ease;
+  }
+  .node rect.client { fill: #2563eb; }
+  .node rect.edge { fill: #7c3aed; }
+  .node rect.service { fill: #0f766e; }
+  .node rect.ai { fill: #b45309; }
+  .node rect.data { fill: #334155; }
+  .node rect.external { fill: #64748b; }
+  .node text {
+    fill: #fff;
+    font-size: 12.5px;
+    font-weight: 600;
+    pointer-events: none;
+    user-select: none;
+  }
+  .node.selected rect {
+    stroke: var(--accent);
+    stroke-width: 3.5;
+    filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.55));
+  }
+  .link {
+    stroke: #64748b;
+    stroke-width: 2;
+    fill: none;
+    pointer-events: none;
+  }
+  .link.dashed { stroke-dasharray: 8 6; }
+  .link.selected { stroke: var(--accent); stroke-width: 3.5; }
+  .link-hit {
+    stroke: transparent;
+    stroke-width: 16;
+    fill: none;
+    cursor: pointer;
+    pointer-events: stroke;
+  }
+  .link-label {
+    fill: #475569;
+    font-size: 10.5px;
+    font-weight: 600;
+    paint-order: stroke;
+    stroke: #f8fafc;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    pointer-events: none;
+    user-select: none;
+  }
+  .link-label.selected { fill: #b45309; }
+  #hint {
+    position: sticky;
+    left: 0;
+    bottom: 0;
+    padding: 7px 12px;
+    background: rgba(248, 250, 252, 0.92);
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 11px;
+    backdrop-filter: blur(4px);
+  }
+  @media (max-width: 900px) {
+    aside { width: 300px; min-width: 300px; }
+    .brand span { display: none; }
+    #status { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>PRISM — Architecture Map</h1>
+    <span>Drag nodes · add links · saves in this browser</span>
+  </div>
+  <div class="toolbar">
+    <button id="fitBtn">Fit view</button>
+    <button id="exportBtn">Export JSON</button>
+    <label class="filebtn">Import JSON<input id="importFile" type="file" accept="application/json,.json" /></label>
+    <button id="resetBtn" class="danger">Reset</button>
+    <span id="status">Ready</span>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <section>
+      <h2>Add node</h2>
+      <input id="nodeName" type="text" placeholder="Node name, e.g. Notifications" />
+      <select id="nodeType">
+        <option value="client">Client</option>
+        <option value="edge">Edge / API</option>
+        <option value="service">Service</option>
+        <option value="ai">AI / ML</option>
+        <option value="data">Data store</option>
+        <option value="external">External API</option>
+      </select>
+      <button id="addNode" class="primary">Add node</button>
+    </section>
+
+    <section>
+      <h2>Add link</h2>
+      <select id="linkSource"></select>
+      <select id="linkTarget"></select>
+      <input id="linkLabel" type="text" placeholder="Label, e.g. SQL (optional)" />
+      <select id="linkStyle">
+        <option value="solid">Solid arrow</option>
+        <option value="dashed">Dashed arrow</option>
+        <option value="line">Line, no arrow</option>
+      </select>
+      <button id="addLink" class="primary">Add link</button>
+    </section>
+
+    <section>
+      <h2>Selected</h2>
+      <div id="selectedInfo" class="selected-box">Nothing selected. Click a node or link.</div>
+      <input id="editLabel" type="text" placeholder="New label" />
+      <div class="row">
+        <button id="applyLabel">Rename</button>
+        <button id="deleteSelected" class="danger">Delete</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Nodes</h2>
+      <ul id="nodeList" class="list"></ul>
+    </section>
+
+    <section>
+      <h2>Links</h2>
+      <ul id="linkList" class="list"></ul>
+    </section>
+
+    <section>
+      <h2>How it works</h2>
+      <div class="hint">
+        Drag a node to move it. Click a node or link to select it. Double-click a node to rename it.
+        Every change is saved to this browser automatically. Use Export JSON to commit the map to the repo,
+        and Import JSON to restore or share it.
+      </div>
+    </section>
+  </aside>
+
+  <div id="canvasWrap">
+    <svg id="canvas" width="2100" height="1500" viewBox="0 0 2100 1500" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" />
+        </marker>
+        <marker id="arrow-selected" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#f59e0b" />
+        </marker>
+      </defs>
+      <g id="linksLayer"></g>
+      <g id="nodesLayer"></g>
+    </svg>
+    <div id="hint">Tip: use Export JSON after editing so the latest map can be committed to the repo.</div>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "prism-architecture-map-v1";
+  const NS = "http://www.w3.org/2000/svg";
+  const CANVAS_W = 2100;
+  const CANVAS_H = 1500;
+
+  const TYPES = {
+    client: { label: "Client", color: "#2563eb" },
+    edge: { label: "Edge", color: "#7c3aed" },
+    service: { label: "Service", color: "#0f766e" },
+    ai: { label: "AI / ML", color: "#b45309" },
+    data: { label: "Data", color: "#334155" },
+    external: { label: "External", color: "#64748b" }
+  };
+
+  const svg = document.getElementById("canvas");
+  const linksLayer = document.getElementById("linksLayer");
+  const nodesLayer = document.getElementById("nodesLayer");
+  const statusEl = document.getElementById("status");
+  const selectedInfo = document.getElementById("selectedInfo");
+  const editLabel = document.getElementById("editLabel");
+  const nodeList = document.getElementById("nodeList");
+  const linkList = document.getElementById("linkList");
+  const linkSource = document.getElementById("linkSource");
+  const linkTarget = document.getElementById("linkTarget");
+  const nodeName = document.getElementById("nodeName");
+  const nodeType = document.getElementById("nodeType");
+  const linkLabel = document.getElementById("linkLabel");
+  const linkStyle = document.getElementById("linkStyle");
+
+  let state = defaultState();
+  let drag = null;
+  let statusTimer = null;
+
+  function uid(prefix) {
+    if (window.crypto && crypto.randomUUID) return prefix + "-" + crypto.randomUUID().slice(0, 8);
+    return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+  }
+
+  function defaultState() {
+    const nodes = [
+      { id: "web", label: "Next.js Web App", type: "client", x: 60, y: 90 },
+      { id: "pwa", label: "PWA / Share Links", type: "client", x: 60, y: 230 },
+      { id: "api", label: "FastAPI REST + WebSocket", type: "edge", x: 360, y: 90 },
+      { id: "mcp", label: "MCP Server", type: "edge", x: 360, y: 280 },
+      { id: "identity", label: "Identity & Trips", type: "service", x: 700, y: 70 },
+      { id: "catalog", label: "Catalog & Curation", type: "service", x: 700, y: 190 },
+      { id: "planning", label: "Planning Service", type: "service", x: 700, y: 310 },
+      { id: "collab", label: "Chat · Docs · Expenses", type: "service", x: 700, y: 430 },
+      { id: "agent", label: "Agent Orchestrator", type: "service", x: 700, y: 550 },
+      { id: "ranker", label: "Ranker (Trip Fit)", type: "ai", x: 1060, y: 90 },
+      { id: "optimizer", label: "Optimizer (OR-Tools)", type: "ai", x: 1060, y: 210 },
+      { id: "rag", label: "RAG + Citations", type: "ai", x: 1060, y: 330 },
+      { id: "llm", label: "LLM API", type: "external", x: 1060, y: 450 },
+      { id: "pg", label: "Postgres + PostGIS + pgvector", type: "data", x: 1420, y: 110 },
+      { id: "redis", label: "Redis", type: "data", x: 1420, y: 250 },
+      { id: "minio", label: "MinIO", type: "data", x: 1420, y: 390 },
+      { id: "osm", label: "OSM / Overpass", type: "external", x: 1740, y: 70 },
+      { id: "osrm", label: "OSRM Routing", type: "external", x: 1740, y: 190 },
+      { id: "weather", label: "Open-Meteo", type: "external", x: 1740, y: 310 }
+    ];
+
+    const links = [
+      { id: "l1", source: "web", target: "api", label: "REST", style: "solid" },
+      { id: "l2", source: "pwa", target: "api", label: "", style: "solid" },
+      { id: "l3", source: "web", target: "api", label: "WebSocket", style: "dashed" },
+      { id: "l4", source: "api", target: "identity", label: "", style: "solid" },
+      { id: "l5", source: "api", target: "catalog", label: "", style: "solid" },
+      { id: "l6", source: "api", target: "planning", label: "", style: "solid" },
+      { id: "l7", source: "api", target: "collab", label: "", style: "solid" },
+      { id: "l8", source: "mcp", target: "identity", label: "", style: "solid" },
+      { id: "l9", source: "mcp", target: "catalog", label: "", style: "solid" },
+      { id: "l10", source: "mcp", target: "planning", label: "", style: "solid" },
+      { id: "l11", source: "mcp", target: "collab", label: "", style: "solid" },
+      { id: "l12", source: "agent", target: "mcp", label: "tools", style: "solid" },
+      { id: "l13", source: "agent", target: "llm", label: "", style: "solid" },
+      { id: "l14", source: "planning", target: "ranker", label: "", style: "solid" },
+      { id: "l15", source: "planning", target: "optimizer", label: "", style: "solid" },
+      { id: "l16", source: "planning", target: "rag", label: "", style: "solid" },
+      { id: "l17", source: "identity", target: "pg", label: "SQL", style: "solid" },
+      { id: "l18", source: "catalog", target: "pg", label: "SQL", style: "solid" },
+      { id: "l19", source: "planning", target: "pg", label: "SQL", style: "solid" },
+      { id: "l20", source: "collab", target: "pg", label: "SQL", style: "solid" },
+      { id: "l21", source: "api", target: "redis", label: "cache", style: "dashed" },
+      { id: "l22", source: "collab", target: "minio", label: "files", style: "solid" },
+      { id: "l23", source: "catalog", target: "osm", label: "", style: "solid" },
+      { id: "l24", source: "catalog", target: "osrm", label: "", style: "solid" },
+      { id: "l25", source: "catalog", target: "weather", label: "", style: "solid" },
+      { id: "l26", source: "rag", target: "pg", label: "vectors", style: "solid" },
+      { id: "l27", source: "ranker", target: "pg", label: "features", style: "solid" }
+    ];
+
+    return { nodes, links, selected: null };
+  }
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function setStatus(message) {
+    statusEl.textContent = message;
+    if (statusTimer) clearTimeout(statusTimer);
+    if (message !== "Saved") {
+      statusTimer = setTimeout(function () { statusEl.textContent = "Saved"; }, 2200);
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, nodes: state.nodes, links: state.links }));
+      setStatus("Saved");
+    } catch (error) {
+      setStatus("Save failed");
+    }
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.links)) return false;
+      state = { nodes: data.nodes, links: data.links, selected: null };
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function getNode(id) {
+    return state.nodes.find(function (node) { return node.id === id; }) || null;
+  }
+
+  function wrapLabel(text, maxChars) {
+    const words = String(text || "").split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = "";
+    words.forEach(function (word) {
+      if (!line) {
+        line = word;
+      } else if ((line + " " + word).length <= maxChars) {
+        line += " " + word;
+      } else {
+        lines.push(line);
+        line = word;
+      }
+    });
+    if (line) lines.push(line);
+    if (lines.length === 0) lines.push("Untitled");
+    if (lines.length > 3) {
+      const extra = lines.slice(2).join(" ");
+      lines.length = 2;
+      lines.push(extra.length > maxChars ? extra.slice(0, maxChars - 1) + "…" : extra);
+    }
+    return lines;
+  }
+
+  function nodeSize(node) {
+    const lines = wrapLabel(node.label, 22);
+    let longest = 0;
+    lines.forEach(function (line) { longest = Math.max(longest, line.length); });
+    return {
+      lines: lines,
+      w: clamp(longest * 7.4 + 30, 132, 252),
+      h: lines.length * 17 + 26
+    };
+  }
+
+  function nodeCenter(node) {
+    const size = nodeSize(node);
+    return { x: node.x + size.w / 2, y: node.y + size.h / 2 };
+  }
+
+  function edgePoint(node, toward) {
+    const size = nodeSize(node);
+    const center = nodeCenter(node);
+    const dx = toward.x - center.x;
+    const dy = toward.y - center.y;
+    if (dx === 0 && dy === 0) return center;
+    const tx = dx === 0 ? Infinity : (size.w / 2) / Math.abs(dx);
+    const ty = dy === 0 ? Infinity : (size.h / 2) / Math.abs(dy);
+    const t = Math.min(tx, ty);
+    return { x: center.x + dx * t, y: center.y + dy * t };
+  }
+
+  function createSvg(tag) {
+    return document.createElementNS(NS, tag);
+  }
+
+  function render() {
+    renderLinks();
+    renderNodes();
+    refreshSidebar();
+    updateSelectionStyles();
+  }
+
+  function renderNodes() {
+    nodesLayer.textContent = "";
+    state.nodes.forEach(function (node) {
+      const size = nodeSize(node);
+      const group = createSvg("g");
+      group.setAttribute("class", "node");
+      group.setAttribute("data-id", node.id);
+      group.setAttribute("transform", "translate(" + node.x + "," + node.y + ")");
+
+      const rect = createSvg("rect");
+      rect.setAttribute("width", size.w);
+      rect.setAttribute("height", size.h);
+      rect.setAttribute("rx", "10");
+      rect.setAttribute("ry", "10");
+      rect.setAttribute("class", node.type in TYPES ? node.type : "service");
+      group.appendChild(rect);
+
+      const text = createSvg("text");
+      text.setAttribute("x", size.w / 2);
+      text.setAttribute("y", size.h / 2);
+      text.setAttribute("text-anchor", "middle");
+      text.setAttribute("dominant-baseline", "middle");
+      size.lines.forEach(function (line, index) {
+        const tspan = createSvg("tspan");
+        tspan.setAttribute("x", size.w / 2);
+        tspan.setAttribute("y", size.h / 2 + (index - (size.lines.length - 1) / 2) * 17);
+        tspan.textContent = line;
+        text.appendChild(tspan);
+      });
+      group.appendChild(text);
+
+      group.addEventListener("pointerdown", function (event) {
+        event.stopPropagation();
+        event.preventDefault();
+        select("node", node.id);
+        const point = toSvgPoint(event);
+        drag = { id: node.id, offsetX: point.x - node.x, offsetY: point.y - node.y };
+        window.addEventListener("pointermove", onPointerMove);
+        window.addEventListener("pointerup", onPointerUp, { once: true });
+      });
+
+      group.addEventListener("dblclick", function (event) {
+        event.stopPropagation();
+        const next = window.prompt("Node label", node.label);
+        if (next !== null && next.trim()) {
+          node.label = next.trim();
+          render();
+          save();
+        }
+      });
+
+      nodesLayer.appendChild(group);
+    });
+  }
+
+  function renderLinks() {
+    linksLayer.textContent = "";
+    state.links.forEach(function (link) {
+      const source = getNode(link.source);
+      const target = getNode(link.target);
+      if (!source || !target) return;
+
+      const sourceCenter = nodeCenter(source);
+      const targetCenter = nodeCenter(target);
+      const p1 = edgePoint(source, targetCenter);
+      const p2 = edgePoint(target, sourceCenter);
+
+      const hit = createSvg("line");
+      hit.setAttribute("class", "link-hit");
+      hit.setAttribute("x1", p1.x);
+      hit.setAttribute("y1", p1.y);
+      hit.setAttribute("x2", p2.x);
+      hit.setAttribute("y2", p2.y);
+      hit.setAttribute("data-id", link.id);
+      hit.addEventListener("click", function (event) {
+        event.stopPropagation();
+        select("link", link.id);
+      });
+      hit.addEventListener("dblclick", function (event) {
+        event.stopPropagation();
+        const next = window.prompt("Link label", link.label || "");
+        if (next !== null) {
+          link.label = next.trim();
+          render();
+          save();
+        }
+      });
+      linksLayer.appendChild(hit);
+
+      const line = createSvg("line");
+      line.setAttribute("class", "link" + (link.style === "dashed" ? " dashed" : ""));
+      line.setAttribute("data-id", link.id);
+      line.setAttribute("x1", p1.x);
+      line.setAttribute("y1", p1.y);
+      line.setAttribute("x2", p2.x);
+      line.setAttribute("y2", p2.y);
+      if (link.style !== "line") {
+        line.setAttribute("marker-end", "url(#arrow)");
+      }
+      linksLayer.appendChild(line);
+
+      if (link.label) {
+        const label = createSvg("text");
+        label.setAttribute("class", "link-label");
+        label.setAttribute("data-id", link.id);
+        label.setAttribute("x", (p1.x + p2.x) / 2);
+        label.setAttribute("y", (p1.y + p2.y) / 2 - 5);
+        label.setAttribute("text-anchor", "middle");
+        label.textContent = link.label;
+        linksLayer.appendChild(label);
+      }
+    });
+    updateSelectionStyles();
+  }
+
+  function updateSelectionStyles() {
+    const selected = state.selected;
+    Array.prototype.forEach.call(nodesLayer.querySelectorAll(".node"), function (group) {
+      group.classList.toggle("selected", !!selected && selected.kind === "node" && group.getAttribute("data-id") === selected.id);
+    });
+    Array.prototype.forEach.call(linksLayer.querySelectorAll(".link"), function (line) {
+      const isSelected = !!selected && selected.kind === "link" && line.getAttribute("data-id") === selected.id;
+      line.classList.toggle("selected", isSelected);
+      if (line.getAttribute("class").indexOf("selected") !== -1 && line.getAttribute("marker-end")) {
+        line.setAttribute("marker-end", "url(#arrow-selected)");
+      } else if (line.getAttribute("marker-end")) {
+        line.setAttribute("marker-end", "url(#arrow)");
+      }
+    });
+    Array.prototype.forEach.call(linksLayer.querySelectorAll(".link-label"), function (label) {
+      label.classList.toggle("selected", !!selected && selected.kind === "link" && label.getAttribute("data-id") === selected.id);
+    });
+  }
+
+  function refreshSidebar() {
+    const selected = state.selected;
+
+    if (selected && selected.kind === "node") {
+      const node = getNode(selected.id);
+      if (node) {
+        selectedInfo.innerHTML = "<strong>" + escapeHtml(node.label) + "</strong><br>Node · " + (TYPES[node.type] ? TYPES[node.type].label : node.type);
+        editLabel.value = node.label;
+      }
+    } else if (selected && selected.kind === "link") {
+      const link = state.links.find(function (item) { return item.id === selected.id; });
+      if (link) {
+        const source = getNode(link.source);
+        const target = getNode(link.target);
+        selectedInfo.innerHTML = "<strong>" + escapeHtml(source ? source.label : "?") + " → " + escapeHtml(target ? target.label : "?") + "</strong><br>Link · " + link.style;
+        editLabel.value = link.label || "";
+      }
+    } else {
+      selectedInfo.textContent = "Nothing selected. Click a node or link.";
+      editLabel.value = "";
+    }
+
+    nodeList.textContent = "";
+    state.nodes.forEach(function (node) {
+      const li = document.createElement("li");
+      li.setAttribute("data-id", node.id);
+      if (selected && selected.kind === "node" && selected.id === node.id) li.classList.add("active");
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      dot.style.background = TYPES[node.type] ? TYPES[node.type].color : "#64748b";
+      const label = document.createElement("span");
+      label.className = "label";
+      label.textContent = node.label;
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = node.type;
+      li.appendChild(dot);
+      li.appendChild(label);
+      li.appendChild(meta);
+      li.addEventListener("click", function () { select("node", node.id); });
+      nodeList.appendChild(li);
+    });
+
+    linkList.textContent = "";
+    state.links.forEach(function (link) {
+      const source = getNode(link.source);
+      const target = getNode(link.target);
+      if (!source || !target) return;
+      const li = document.createElement("li");
+      li.setAttribute("data-id", link.id);
+      if (selected && selected.kind === "link" && selected.id === link.id) li.classList.add("active");
+      const label = document.createElement("span");
+      label.className = "label";
+      label.textContent = source.label + " → " + target.label + (link.label ? " (" + link.label + ")" : "");
+      li.appendChild(label);
+      li.addEventListener("click", function () { select("link", link.id); });
+      linkList.appendChild(li);
+    });
+
+    linkSource.textContent = "";
+    linkTarget.textContent = "";
+    state.nodes.forEach(function (node) {
+      const optionA = document.createElement("option");
+      optionA.value = node.id;
+      optionA.textContent = node.label;
+      linkSource.appendChild(optionA);
+      const optionB = document.createElement("option");
+      optionB.value = node.id;
+      optionB.textContent = node.label;
+      linkTarget.appendChild(optionB);
+    });
+    if (state.nodes.length > 1) {
+      linkTarget.selectedIndex = 1;
+    }
+  }
+
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, function (character) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character];
+    });
+  }
+
+  function select(kind, id) {
+    if (!kind || !id) {
+      state.selected = null;
+    } else {
+      state.selected = { kind: kind, id: id };
+    }
+    updateSelectionStyles();
+    refreshSidebar();
+  }
+
+  function toSvgPoint(event) {
+    const point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return { x: event.clientX, y: event.clientY };
+    return point.matrixTransform(matrix.inverse());
+  }
+
+  function onPointerMove(event) {
+    if (!drag) return;
+    const node = getNode(drag.id);
+    if (!node) return;
+    const point = toSvgPoint(event);
+    const size = nodeSize(node);
+    node.x = clamp(point.x - drag.offsetX, 0, CANVAS_W - size.w);
+    node.y = clamp(point.y - drag.offsetY, 0, CANVAS_H - size.h);
+    const group = Array.prototype.find.call(nodesLayer.querySelectorAll(".node"), function (element) {
+      return element.getAttribute("data-id") === node.id;
+    });
+    if (group) group.setAttribute("transform", "translate(" + node.x + "," + node.y + ")");
+    renderLinks();
+  }
+
+  function onPointerUp() {
+    drag = null;
+    window.removeEventListener("pointermove", onPointerMove);
+    save();
+  }
+
+  function addNode() {
+    const name = nodeName.value.trim();
+    if (!name) {
+      setStatus("Enter a node name");
+      nodeName.focus();
+      return;
+    }
+    const type = nodeType.value;
+    const index = state.nodes.length;
+    const node = {
+      id: uid("n"),
+      label: name,
+      type: type,
+      x: 80 + (index % 6) * 230,
+      y: 90 + Math.floor(index / 6) * 110
+    };
+    state.nodes.push(node);
+    nodeName.value = "";
+    select("node", node.id);
+    render();
+    save();
+  }
+
+  function addLink() {
+    const source = linkSource.value;
+    const target = linkTarget.value;
+    if (!source || !target) {
+      setStatus("Pick source and target");
+      return;
+    }
+    if (source === target) {
+      setStatus("Source and target must differ");
+      return;
+    }
+    const label = linkLabel.value.trim();
+    const style = linkStyle.value;
+    const duplicate = state.links.some(function (link) {
+      return link.source === source && link.target === target && link.label === label && link.style === style;
+    });
+    if (duplicate) {
+      setStatus("That link already exists");
+      return;
+    }
+    const link = { id: uid("l"), source: source, target: target, label: label, style: style };
+    state.links.push(link);
+    linkLabel.value = "";
+    select("link", link.id);
+    render();
+    save();
+  }
+
+  function applyLabel() {
+    const selected = state.selected;
+    if (!selected) {
+      setStatus("Select a node or link first");
+      return;
+    }
+    const value = editLabel.value.trim();
+    if (!value && selected.kind === "node") {
+      setStatus("Node label cannot be empty");
+      return;
+    }
+    if (selected.kind === "node") {
+      const node = getNode(selected.id);
+      if (node) node.label = value;
+    } else {
+      const link = state.links.find(function (item) { return item.id === selected.id; });
+      if (link) link.label = value;
+    }
+    render();
+    save();
+  }
+
+  function deleteSelected() {
+    const selected = state.selected;
+    if (!selected) {
+      setStatus("Select a node or link first");
+      return;
+    }
+    if (selected.kind === "node") {
+      state.nodes = state.nodes.filter(function (node) { return node.id !== selected.id; });
+      state.links = state.links.filter(function (link) {
+        return link.source !== selected.id && link.target !== selected.id;
+      });
+    } else {
+      state.links = state.links.filter(function (link) { return link.id !== selected.id; });
+    }
+    state.selected = null;
+    render();
+    save();
+  }
+
+  function reset() {
+    if (!window.confirm("Reset the map to the default PRISM architecture? Your local changes will be lost.")) return;
+    state = defaultState();
+    render();
+    save();
+  }
+
+  function fitView() {
+    if (!state.nodes.length) return;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    state.nodes.forEach(function (node) {
+      const size = nodeSize(node);
+      minX = Math.min(minX, node.x);
+      minY = Math.min(minY, node.y);
+      maxX = Math.max(maxX, node.x + size.w);
+      maxY = Math.max(maxY, node.y + size.h);
+    });
+    const pad = 50;
+    const x = Math.max(0, minX - pad);
+    const y = Math.max(0, minY - pad);
+    const width = Math.min(CANVAS_W - x, maxX - minX + pad * 2);
+    const height = Math.min(CANVAS_H - y, maxY - minY + pad * 2);
+    svg.setAttribute("viewBox", x + " " + y + " " + width + " " + height);
+    svg.setAttribute("width", "100%");
+    svg.setAttribute("height", "100%");
+    svg.style.width = "100%";
+    svg.style.height = "100%";
+    setStatus("Fit to content");
+  }
+
+  function exportJson() {
+    const payload = JSON.stringify({ version: 1, nodes: state.nodes, links: state.links }, null, 2);
+    const blob = new Blob([payload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "prism-architecture-map.json";
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+    setStatus("Exported");
+  }
+
+  function importJson(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        const data = JSON.parse(String(reader.result));
+        if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.links)) {
+          throw new Error("Invalid file");
+        }
+        const nodeIds = new Set();
+        const nodes = data.nodes.map(function (node) {
+          if (!node || !node.id || !node.label) throw new Error("Invalid node");
+          nodeIds.add(node.id);
+          return {
+            id: String(node.id),
+            label: String(node.label),
+            type: TYPES[node.type] ? node.type : "service",
+            x: Number.isFinite(Number(node.x)) ? Number(node.x) : 80,
+            y: Number.isFinite(Number(node.y)) ? Number(node.y) : 80
+          };
+        });
+        const links = data.links.map(function (link) {
+          if (!link || !link.id || !link.source || !link.target) throw new Error("Invalid link");
+          if (!nodeIds.has(link.source) || !nodeIds.has(link.target)) throw new Error("Link points to missing node");
+          return {
+            id: String(link.id),
+            source: String(link.source),
+            target: String(link.target),
+            label: link.label ? String(link.label) : "",
+            style: ["solid", "dashed", "line"].indexOf(link.style) !== -1 ? link.style : "solid"
+          };
+        });
+        state = { nodes: nodes, links: links, selected: null };
+        render();
+        save();
+        setStatus("Imported");
+      } catch (error) {
+        setStatus("Import failed: " + error.message);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function init() {
+    const loaded = load();
+    render();
+    setStatus(loaded ? "Loaded local map" : "Ready");
+
+    document.getElementById("fitBtn").addEventListener("click", fitView);
+    document.getElementById("addNode").addEventListener("click", addNode);
+    document.getElementById("addLink").addEventListener("click", addLink);
+    document.getElementById("applyLabel").addEventListener("click", applyLabel);
+    document.getElementById("deleteSelected").addEventListener("click", deleteSelected);
+    document.getElementById("resetBtn").addEventListener("click", reset);
+    document.getElementById("exportBtn").addEventListener("click", exportJson);
+    document.getElementById("importFile").addEventListener("change", function (event) {
+      importJson(event.target.files && event.target.files[0]);
+      event.target.value = "";
+    });
+
+    nodeName.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") addNode();
+    });
+    linkLabel.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") addLink();
+    });
+    editLabel.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") applyLabel();
+    });
+
+    svg.addEventListener("click", function (event) {
+      if (event.target === svg || event.target === linksLayer || event.target === nodesLayer) {
+        select(null, null);
+      }
+    });
+
+    window.addEventListener("keydown", function (event) {
+      const tag = (event.target && event.target.tagName) || "";
+      const typing = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+      if (typing) return;
+      if (event.key === "Escape") {
+        select(null, null);
+      } else if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault();
+        deleteSelected();
+      }
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

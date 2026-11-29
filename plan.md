@@ -31,6 +31,7 @@
 
 ## 1. How to use this plan
 
+- New to the project? Read [plan-simple.md](plan-simple.md) first. It explains the same plan in plain language with tasks and learning links.
 - Every member reads their playbook in [section 7](#7-member-playbooks) and the branch rules in [section 8](#8-branching-and-ownership).
 - Phase 1 freezes the shared contracts. After that, features move in parallel behind contracts and feature flags.
 - Open `architecture.html` in a browser to view and edit the system map. It saves changes in the browser and can export/import JSON.
@@ -179,9 +180,9 @@ flowchart TB
   end
 
   subgraph Storage["Storage"]
-    PG[("Postgres<br/>PostGIS + pgvector")]
+    PG[("Postgres")]
     RD[("Redis<br/>cache · queues · pub/sub")]
-    S3[("MinIO<br/>documents")]
+    OBJ[("Object Storage<br/>R2 / Supabase")]
   end
 
   subgraph Intelligence["AI / ML"]
@@ -218,7 +219,7 @@ flowchart TB
   PLN --> PG
   COL --> PG
   API --> RD
-  COL --> S3
+  COL --> OBJ
   CAT --> OSM
   CAT --> OSRM
   CAT --> WX
@@ -286,9 +287,9 @@ sequenceDiagram
 
 ### 4.4 Data stores
 
-- **Postgres 16 + PostGIS + pgvector**: all relational state, geospatial queries, embeddings.
-- **Redis 7**: cache, rate limits, job queue, WebSocket pub/sub, idempotency.
-- **MinIO / S3**: booking PDFs, images, exports.
+- **Postgres 16**: all relational state, JSONB metadata, lat/lng columns, simple search. Distance is computed with Haversine in Python. No PostGIS.
+- **Redis 7**: cache, rate limits, Arq job queue, WebSocket pub/sub, idempotency.
+- **Object storage**: local disk in development, Cloudflare R2 or Supabase Storage in production. No MinIO service.
 - **Event log**: `events` table is the source of truth for trip changes, audit, replay and version diff.
 
 ### 4.5 Security boundaries
@@ -309,17 +310,17 @@ sequenceDiagram
 | Maps | MapLibre GL JS, OSM tiles | Phase 1 spike, Phase 2 full |
 | Frontend extras | Framer Motion, Recharts/visx, dnd-kit, next-pwa, react-pdf | Phase 2–4 |
 | Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic | Phase 1 |
-| Database | Postgres 16, PostGIS, pgvector | Phase 1 |
-| Cache/queue | Redis 7, Arq | Phase 1–2 |
-| Storage | MinIO / S3, signed URLs | Phase 2 |
+| Database | **Postgres 16 only** | Phase 1 |
+| Cache/queue | **Redis 7 + Arq** | Phase 1–2 |
+| Storage | Local disk in dev, Cloudflare R2 or Supabase Storage in prod | Phase 2 |
 | Realtime | FastAPI WebSocket, Redis pub/sub | Phase 2 |
-| MCP | FastMCP, Streamable HTTP, stdio, OAuth 2.1 + PKCE, MCP Inspector | Phase 1 skeleton, Phase 4 full |
-| AI/ML | pandas, NumPy, scikit-learn, LightGBM/XGBoost, PyTorch (optional), OR-Tools, sentence-transformers, pgvector | Phase 1–3 |
+| MCP | FastMCP, Streamable HTTP, stdio, scoped PATs, OAuth stretch, MCP Inspector | Phase 1 skeleton, Phase 4 full |
+| AI/ML | pandas, NumPy, scikit-learn, LightGBM/XGBoost, OR-Tools, sentence-transformers | Phase 1–3 |
 | Agent | LLM API, structured outputs, Pydantic validation, prompt versioning | Phase 2–4 |
 | Documents | pypdf/pdfplumber, OCR fallback | Phase 2 |
-| Data | Python, GeoPandas, Shapely, DuckDB, OSM/Overpass, Wikivoyage, OSRM, Open-Meteo | Phase 1–3 |
-| Testing | pytest, Testcontainers, Playwright, Vitest, k6, MCP Inspector | Phase 1–5 |
-| DevOps | Docker Compose, Caddy, GitHub Actions, Ruff, mypy, Sentry, Prometheus/Grafana | Phase 1–4 |
+| Data | Python, pandas/GeoPandas, OSM/Overpass, Wikivoyage, OSRM, Open-Meteo | Phase 1–3 |
+| Testing | pytest, Testcontainers, Playwright, Vitest, MCP Inspector | Phase 1–5 |
+| DevOps | Docker Compose, GitHub Actions, Ruff, mypy, structured logs | Phase 1–4 |
 | Docs | Markdown, Mermaid, OpenAPI, ADRs | All |
 
 ---
@@ -335,10 +336,10 @@ sequenceDiagram
 | Contracts & architecture | Pydantic, OpenAPI, TypeScript types | Shared contracts package, ADR-001, API conventions | Ishan + Daksh |
 | Backend core | FastAPI, SQLAlchemy, Alembic, Postgres, Redis, JWT | Auth, users, trips, members, event log, OpenAPI docs | M1 |
 | Frontend shell | Next.js, TS, Tailwind, shadcn, TanStack Query | Auth screens, app shell, trip creation, MapLibre spike | M3 |
-| Collaboration schema | FastAPI, Redis, MinIO | Chat/doc/expense tables, WebSocket skeleton, split math tests | M4 |
+| Collaboration schema | FastAPI, Redis, local file storage | Chat/doc/expense tables, WebSocket skeleton, split math tests | M4 |
 | Ranking baseline | pandas, NumPy, scikit-learn, pytest | Eval harness, synthetic persona spec, hand-weighted baseline | M2 |
-| Agent/RAG spec | Python, pgvector, pypdf | RAG schema, eval set v0, product PRD | M5 |
-| City pack v0 | GeoPandas, DuckDB, OSM/Overpass | City pack schema, Goa seed, provenance fields | M7 |
+| Agent/RAG spec | Python, pypdf, NumPy | RAG schema, eval set v0, product PRD | M5 |
+| City pack v0 | pandas/GeoPandas, OSM/Overpass | City pack schema, Goa seed, provenance fields | M7 |
 | MCP skeleton | FastMCP, MCP Inspector | Read-only `list_trips`, `get_trip` | M4 + M1 |
 | DevOps | Docker Compose, GitHub Actions, Ruff, mypy | One-command dev env, CI, env templates | M7 |
 | QA | Playwright, pytest | Test plan, 3 E2E smoke tests | M6 |
@@ -355,11 +356,11 @@ sequenceDiagram
 |---|---|---|---|
 | Planner UI | MapLibre, TanStack Query, dnd-kit, Recharts | Map POIs/stays, itinerary timeline, weight sliders | M3 |
 | Trip room UI | Next.js, WebSocket, shadcn | Chat, polls, document upload, expense UI | M6 |
-| Catalog/search | FastAPI, PostGIS, OSRM, Open-Meteo | City/POI/stay search, filters, travel matrix cache, city toolkit | M1 + M7 |
-| Collaboration/money | FastAPI WS, Redis, MinIO, Arq, pypdf | Chat/polls, signed uploads, PDF extraction, expenses/settle | M4 |
+| Catalog/search | FastAPI, Postgres, OSRM, Open-Meteo | City/POI/stay search, filters, travel matrix cache, city toolkit | M1 + M7 |
+| Collaboration/money | FastAPI WS, Redis, Arq, pypdf, local/R2 storage | Chat/polls, signed uploads, PDF extraction, expenses/settle | M4 |
 | Baseline planning | Python, heuristic optimizer, scikit-learn | Baseline Trip Fit, group weights, itinerary v1 | M2 |
 | MCP draft | FastMCP | `search_places`, `score_stays`, `draft_itinerary` | M4 + M1 |
-| Data | Overpass, GeoPandas, OSRM | Goa + Jaipur packs, travel matrix | M7 |
+| Data | Overpass, pandas/GeoPandas, OSRM | Goa + Jaipur packs, travel matrix | M7 |
 | QA | Playwright | 5 E2E trip flows | M6 |
 
 **Exit criteria:** create trip, invite members, rank stays, generate itinerary, chat, upload PDF, add and split expense, all from the UI.
@@ -375,9 +376,9 @@ sequenceDiagram
 | Explainability UI | React, Recharts/visx, Framer Motion | Score breakdown, compare areas, itinerary diff, agent panel | M3 |
 | Trip room v2 | Next.js, WebSocket | Extraction review, settle-up flow, notifications | M6 |
 | Planning service | FastAPI, Redis, events | Plan runs, validation, replan, versioning | M1 |
-| Ranker | LightGBM/XGBoost or PyTorch, pandas, MLflow | Pairwise ranker, synthetic personas, NDCG eval | M2 |
+| Ranker | LightGBM/XGBoost, pandas, JSON metrics | Pairwise ranker, synthetic personas, NDCG eval | M2 |
 | Optimizer | OR-Tools CP-SAT | Constraint model, feasible plans, violation report | M2 |
-| RAG/agent | sentence-transformers, pgvector, LLM API, Pydantic | City guide RAG with citations, agent tool loop | M5 |
+| RAG/agent | sentence-transformers, NumPy cosine, LLM API, Pydantic | City guide RAG with citations, agent tool loop | M5 |
 | MCP writes | FastMCP, confirm tokens | `validate_itinerary`, prepare/commit tools | M4 |
 | Data | Wikivoyage, embeddings | Guide corpus, embeddings, eval set | M7 |
 
@@ -393,11 +394,11 @@ sequenceDiagram
 |---|---|---|---|
 | Extras | next-pwa, react-pdf, Web Notifications | PWA, share links, PDF export, notifications | M3 + M6 |
 | Admin curation | Next.js, FastAPI | Review queue, source health, freshness UI | M6 + M7 |
-| Remote MCP | OAuth 2.1, PKCE, FastMCP HTTP, JWT | Remote MCP, scopes, confirm tokens, audit | M4 + M1 |
-| Security/performance | pytest, k6, OWASP checks | IDOR/injection/replay tests, load tests, p95 targets | M1 + M4 + M7 |
+| Remote MCP | FastMCP HTTP, scoped PATs, optional OAuth, JWT | Remote MCP, scopes, confirm tokens, audit | M4 + M1 |
+| Security/performance | pytest, OWASP checks, simple load script | IDOR/injection/replay tests, timing checks, p95 targets | M1 + M4 + M7 |
 | Agent hardening | LLM API, prompt versioning | Weather replan, guardrails, injection tests | M5 |
 | Data | Overpass, OSRM | Third city pack, freshness loop | M7 |
-| QA | Playwright, k6 | Full E2E suite, accessibility audit | M6 |
+| QA | Playwright | Full E2E suite, accessibility audit | M6 |
 
 **Exit criteria:** Claude Desktop creates/changes a trip; security suite passes; 3 city packs published; p95 targets met.
 
@@ -410,11 +411,11 @@ sequenceDiagram
 | Workstream | Tech | Deliverable | Owner |
 |---|---|---|---|
 | Frontend polish | Next.js, Lighthouse | Accessibility, performance, error states | M3 + M6 |
-| Backend hardening | pytest, Sentry | Bugfix, migrations, backup/restore | M1 + M4 |
-| ML final | MLflow, eval harness | Final metrics, model cards | M2 + M5 |
+| Backend hardening | pytest, structured logs | Bugfix, migrations, backup/restore | M1 + M4 |
+| ML final | JSON eval reports | Final metrics, model cards | M2 + M5 |
 | Data final | Curation tools | Demo dataset, provenance audit | M7 |
 | Docs/demo | Markdown, Mermaid, OBS | README, plan, API docs, video, rehearsal | Ishan + Daksh |
-| Release | Docker, Caddy | One-command deploy, release tag | M7 + leads |
+| Release | Docker Compose | One-command deploy, release tag | M7 + leads |
 
 **Exit criteria:** demo runs offline with seeded data; CI green; no P0 bugs; 5-minute demo rehearsed twice.
 
@@ -433,7 +434,7 @@ Each step is one small PR. If a step grows, split it.
   2. Add users/trips/members tables; implement auth, trip CRUD, membership, event log.
   3. Publish OpenAPI + Pydantic contracts; add seed script and integration tests.
 - **Phase 2**
-  1. Add cities/POIs/stays endpoints with PostGIS search, filters, pagination.
+  1. Add cities/POIs/stays endpoints with Postgres search (lat/lng + Haversine), filters, pagination.
   2. Add planning skeleton: travel matrix read, score endpoint with baseline ranker.
   3. Add contract tests and OpenAPI snapshots.
 - **Phase 3**
@@ -461,7 +462,7 @@ Each step is one small PR. If a step grows, split it.
   2. Implement group aggregation: weighted average and least misery.
   3. Run offline eval on synthetic trips.
 - **Phase 3**
-  1. Train a pairwise ranker (LightGBM/XGBoost or PyTorch).
+  1. Train a pairwise ranker with LightGBM/XGBoost.
   2. Add factor explanations and NDCG@5/pairwise accuracy metrics.
   3. Build the OR-Tools optimizer with time windows, opening hours and budget.
 - **Phase 4**
@@ -502,7 +503,7 @@ Each step is one small PR. If a step grows, split it.
 
 - **Phase 1**
   1. Add chat/doc/expense schema and WebSocket skeleton.
-  2. Add MinIO setup and signed upload flow.
+  2. Add local file storage and signed upload flow (R2/Supabase in prod).
   3. Implement expense split math with unit tests.
 - **Phase 2**
   1. Add chat, polls, presence and notifications.
@@ -513,7 +514,7 @@ Each step is one small PR. If a step grows, split it.
   2. Add collaboration/expense MCP tools with confirm tokens.
   3. Add idempotency and concurrency tests.
 - **Phase 4**
-  1. Add remote MCP OAuth, scopes and rate limits.
+  1. Add scoped PATs, optional OAuth and rate limits.
   2. Run security tests: IDOR, replay, injection.
   3. Load test chat and expenses.
 - **Phase 5**
@@ -529,7 +530,7 @@ Each step is one small PR. If a step grows, split it.
   2. Build eval set v0 and prompt templates.
   3. Spike booking PDF extraction.
 - **Phase 2**
-  1. Build RAG v1 with citations using pgvector.
+  1. Build RAG v1 with citations using NumPy cosine over a small embedding table.
   2. Extract booking PDFs into structured JSON.
   3. Draft the agent tool schema with M4.
 - **Phase 3**
@@ -597,7 +598,7 @@ Each step is one small PR. If a step grows, split it.
 - **Phase 1:** architecture, contracts, repo, auth/security review, CI, MCP design.
 - **Phase 2:** planning core integration, contract freeze, code review.
 - **Phase 3:** ranker/optimizer integration, event model, review.
-- **Phase 4:** MCP security/OAuth, performance, cross-pod integration.
+- **Phase 4:** MCP security/PATs, performance, cross-pod integration.
 - **Phase 5:** release, docs, demo, final review.
 
 ### Daksh — Together Pod Lead
@@ -688,7 +689,7 @@ Unfinished work merges behind a flag. `main` stays demoable.
 
 `users`, `trips`, `trip_members`, `invites`, `member_preferences`, `trip_weights`, `polls`, `poll_options`, `poll_votes`, `events`, `api_tokens`, `cities`, `pois`, `stays`, `sources`, `facts`, `review_queue`, `travel_matrix_cache`, `city_toolkit`, `itineraries`, `itinerary_items`, `plan_runs`, `chat_messages`, `documents`, `document_extractions`, `expenses`, `expense_shares`, `settlements`, `tool_invocations`, `confirm_tokens`.
 
-Indexes: GIST on geometry, HNSW on embeddings, trigram on names, `(trip_id, created_at)` on events/chat, `(trip_id)` on expenses.
+Indexes: B-tree on foreign keys, trigram on names, GIN on JSONB where useful, `(trip_id, created_at)` on events/chat, `(trip_id)` on expenses. No PostGIS or HNSW in the core plan.
 
 ### 9.3 API groups
 
@@ -762,7 +763,7 @@ Every score returns a factor breakdown, `as_of`, and source references.
 
 - Synthetic persona generator covering budget, pace, interests, group size.
 - Pairwise training: A vs B choices from simulated users.
-- Models: LightGBM/XGBoost first; PyTorch optional.
+- Models: LightGBM/XGBoost. No PyTorch in the core plan.
 - Metrics: NDCG@5, pairwise accuracy, calibration.
 - Always compare against the hand-weighted baseline.
 
@@ -791,7 +792,7 @@ Returns a feasible plan plus a violation report. Greedy fallback for quick draft
 ### 10.5 RAG and agent
 
 - City guides from Wikivoyage + curated notes.
-- Chunk, embed, store in pgvector.
+- Chunk, embed, store in Postgres JSONB; compute cosine similarity with NumPy. Upgrade to pgvector only if the corpus grows.
 - Every answer cites a source.
 - Agent uses tool calls only; no direct DB access.
 - Structured outputs validated by Pydantic.
@@ -841,11 +842,11 @@ Every published fact has a source, confidence and `last_verified_at`. The admin 
 | Layer | Tools | What |
 |---|---|---|
 | Unit | pytest, Vitest | Services, split math, score math, utilities |
-| Integration | pytest, Testcontainers | Postgres, Redis, MinIO, WebSocket |
+| Integration | pytest, Testcontainers | Postgres, Redis, local storage, WebSocket |
 | Contract | OpenAPI snapshots, MCP schema snapshots | REST, MCP, generated TS types |
 | E2E | Playwright | Trip creation, planning, chat, expenses, MCP flow |
 | Security | pytest, custom scripts | IDOR, role escalation, replay, injection, SSRF |
-| Load | k6 | Chat, planning, MCP read/write |
+| Load | pytest timing + simple load script | Chat, planning, MCP read/write |
 | ML | pytest, eval harness | Ranker metrics, optimizer feasibility, RAG citations |
 
 ### 12.2 CI/CD
